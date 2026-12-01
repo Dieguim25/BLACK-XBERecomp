@@ -35,6 +35,8 @@ constexpr Entry kEntries[] = {
     {"INVINCIBILITY", {u"Invincibilité", u"Unverwundbarkeit", u"Invincibilità", u"Invencibilidade"}},
     {"CHEATS MENU", {u"Menu des codes", u"Cheat-Menü", u"Menu trucchi", u"Menu de trapaças"}},
     {"Escape closes", {u"Échap pour fermer", u"Escape schließt", u"Esc per chiudere", u"Esc fecha"}},
+    {"SILVER WEAPONS", {u"Armes argentées", u"Silberwaffen", u"Armi d'argento", u"Armas prateadas"}},
+    {"Silver weapons from the next level or checkpoint load", {u"Armes argentées au prochain chargement", u"Silberwaffen ab dem nächsten Laden", u"Armi d'argento dal prossimo caricamento", u"Armas prateadas a partir do próximo carregamento"}},
     {"RESTORE DEFAULTS", {u"Rétablir les valeurs par défaut", u"Standard wiederherstellen", u"Ripristina predefiniti", u"Restaurar padrões"}},
     {"PRESS A KEY", {u"Appuyez sur une touche", u"Taste drücken", u"Premi un tasto", u"Aperte uma tecla"}},
     {"UNBOUND", {u"Non assigné", u"Nicht belegt", u"Non assegnato", u"Não atribuído"}},

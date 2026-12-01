@@ -240,7 +240,7 @@ enum RowId { kDisplayMode, kResolution, kRenderResolution, kMaxFps, kVsync, kFps
              kGyroAiming, kGyroSensitivity, kAimAssist, kGyroAxis, kGyroButton, kGyroButtonMode, kGyroRecenter,
              kGyroCalibrate, kColourBlind, kSensitivityVertical, kAimHorizontal, kAimVertical, kInvertMouseX,
              kControllerVertical, kPadAimHorizontal, kPadAimVertical, kInvertPadX, kTextureReplacement,
-             kTextureDumping, kDumpFormat, kDeadZone, kInfiniteAmmo, kInfiniteGrenades, kInvincible };
+             kTextureDumping, kDumpFormat, kDeadZone, kInfiniteAmmo, kInfiniteGrenades, kInvincible, kSilverWeapons };
 
 using rows::Kind;
 using rows::Row;
@@ -280,6 +280,7 @@ constexpr Row kSettingsRows[] = {
     {Kind::Value, kInfiniteAmmo, "INFINITE AMMO"},
     {Kind::Value, kInfiniteGrenades, "INFINITE GRENADES"},
     {Kind::Value, kInvincible, "INVINCIBILITY"},
+    {Kind::Value, kSilverWeapons, "SILVER WEAPONS"},
 };
 
 const std::vector<Row>& InputRows() {
@@ -347,6 +348,7 @@ bool* ToggleFlag(Settings& s, int id) {
         case kInfiniteAmmo: return &o.infinite_ammo;
         case kInfiniteGrenades: return &o.infinite_grenades;
         case kInvincible: return &o.invincible;
+        case kSilverWeapons: return &o.silver_weapons;
         default: return nullptr;
     }
 }
@@ -993,7 +995,8 @@ void DrawCheats() {
     game::Options& o = game::Opt();
     const Cheat cheats[] = {{"INFINITE AMMO", &o.infinite_ammo},
                             {"INFINITE GRENADES", &o.infinite_grenades},
-                            {"INVINCIBILITY", &o.invincible}};
+                            {"INVINCIBILITY", &o.invincible},
+                            {"SILVER WEAPONS", &o.silver_weapons}};
     const ImGuiViewport* vp = ImGui::GetMainViewport();
     float em = ImGui::GetFontSize();
     ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
@@ -1014,6 +1017,7 @@ void DrawCheats() {
         }
         if (changed) Save();
         ImGui::Spacing();
+        ImGui::TextDisabled("%s", Ui("Silver weapons from the next level or checkpoint load", false).c_str());
         ImGui::TextDisabled("%s", Ui("Escape closes", false).c_str());
     }
     ImGui::End();

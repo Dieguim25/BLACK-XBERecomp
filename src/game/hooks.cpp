@@ -421,6 +421,26 @@ X86_FUNC(sub_001ED990) { Shielded<__imp__sub_001ED990>(ctx, base); }
 X86_EXTERN_FUNC(__imp__sub_001E74B0);
 X86_FUNC(sub_001E74B0) { Shielded<__imp__sub_001E74B0>(ctx, base); }
 
+// The SILVER WEAPONS cheat. The level load (sub_001EDC90) sets world+0x5CB0 for the silver weapons and then loads
+// Stg_%04u\Guns_s.bin in place of Guns.bin: set where a row of the progress table from the difficulty up is 2 or
+// more (0x1EE1B0) or the difficulty is Black Ops. The row of the difficulty played reads 2 for the load only and
+// comes back after, so the save never has it
+constexpr uint32_t kDifficulty = 0x2014C;     // in the game object, 0 to 3
+constexpr uint32_t kSilverProgress = 0x2D0E64;  // per difficulty, 0x100 apart
+constexpr uint32_t kProgressRow = 0x100;
+constexpr uint32_t kSilverEarned = 2;
+
+X86_EXTERN_FUNC(__imp__sub_001EDC90);
+X86_FUNC(sub_001EDC90) {
+    uint32_t difficulty = R32(kGame) ? R32(R32(kGame) + kDifficulty) : 4;
+    if (!game::Opt().silver_weapons || difficulty > 3) return __imp__sub_001EDC90(ctx, base);
+    uint32_t row = kSilverProgress + difficulty * kProgressRow;
+    uint32_t had = R32(row);
+    if (int32_t(had) < int32_t(kSilverEarned)) W32(row, kSilverEarned);
+    __imp__sub_001EDC90(ctx, base);
+    W32(row, had);
+}
+
 // the player's grenades, which a throw takes one from (0x1E8934)
 constexpr uint32_t kPlayerGrenades = 0x286;  // u16
 

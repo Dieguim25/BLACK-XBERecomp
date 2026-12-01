@@ -263,6 +263,7 @@ const app::GameInfo app::kGame = {
                 {"infinite_ammo", &game::Opt().infinite_ammo, nullptr},
                 {"infinite_grenades", &game::Opt().infinite_grenades, nullptr},
                 {"invincible", &game::Opt().invincible, nullptr},
+                {"silver_weapons", &game::Opt().silver_weapons, nullptr},
                 {"fmv_scale", nullptr, &game::Opt().fmv_scale},
                 {"colour_blind", nullptr, &game::Opt().colour_blind},
                 {"hdr_output", &game::Opt().hdr_output, nullptr},

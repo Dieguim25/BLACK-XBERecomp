@@ -54,6 +54,7 @@ struct Options {
     bool infinite_ammo = false;  // cheat: the player's shots and reloads spend no ammunition
     bool infinite_grenades = false;  // cheat: the player's thrown grenades are not spent
     bool invincible = false;  // cheat: damage to the player takes no health
+    bool silver_weapons = false;  // cheat: levels load the silver weapons, from the next load on
     std::map<std::string, std::string> keys;  // action id to key names, absent is the default
 };
 Options& Opt();
