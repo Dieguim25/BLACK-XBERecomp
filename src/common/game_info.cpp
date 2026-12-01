@@ -255,6 +255,8 @@ const app::GameInfo app::kGame = {
     .options = {{"skip_intros", &game::Opt().skip_intros, nullptr},
                 {"fps_counter", &game::Opt().fps_counter, nullptr},
                 {"reload_blur", &game::Opt().reload_blur, nullptr},
+                {"infinite_ammo", &game::Opt().infinite_ammo, nullptr},
+                {"infinite_grenades", &game::Opt().infinite_grenades, nullptr},
                 {"fmv_scale", nullptr, &game::Opt().fmv_scale},
                 {"colour_blind", nullptr, &game::Opt().colour_blind},
                 {"hdr_output", &game::Opt().hdr_output, nullptr},

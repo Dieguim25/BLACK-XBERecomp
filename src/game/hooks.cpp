@@ -336,6 +336,39 @@ static bool g_idle_early;
 constexpr uint32_t kWeaponState = 0xD8;
 constexpr uint32_t kWeaponWait = 0xDC;
 
+// the weapon's ammunition, one for its primary fire and one for its secondary (a launcher), 0 where it has none:
+// what a shot spends (0x1EFBBB, 0x1EFEED) and a reload takes (0x1EFF2B)
+constexpr uint32_t kWeaponAmmo[] = {0xF4, 0xF8};
+constexpr uint32_t kAmmoTotal = 0x14;  // u32, the rounds left in all
+constexpr uint32_t kAmmoClip = 0x18;   // u16, in the magazine
+constexpr uint32_t kAmmoClips = 0x1A;  // u8, the magazines a reload takes from
+
+// the INFINITE AMMO cheat: the player's counts as they were before the weapon's tick, put back where it spent
+struct AmmoKept {
+    uint32_t at = 0;
+    uint32_t total = 0;
+    uint16_t clip = 0;
+    uint8_t clips = 0;
+};
+
+void KeepAmmo(uint32_t weapon, AmmoKept (&kept)[2]) {
+    for (size_t i = 0; i < 2; i++) {
+        uint32_t at = R32(weapon + kWeaponAmmo[i]);
+        kept[i] = {at, at ? R32(at + kAmmoTotal) : 0, at ? G<uint16_t>(at + kAmmoClip) : uint16_t(0),
+                   at ? G<uint8_t>(at + kAmmoClips) : uint8_t(0)};
+    }
+}
+
+void RestoreAmmo(uint32_t weapon, const AmmoKept (&kept)[2]) {
+    for (size_t i = 0; i < 2; i++) {
+        uint32_t at = kept[i].at;
+        if (!at || R32(weapon + kWeaponAmmo[i]) != at) continue;  // switched to another weapon's
+        if (R32(at + kAmmoTotal) < kept[i].total) W32(at + kAmmoTotal, kept[i].total);
+        if (G<uint16_t>(at + kAmmoClip) < kept[i].clip) G<uint16_t>(at + kAmmoClip) = kept[i].clip;
+        if (G<uint8_t>(at + kAmmoClips) < kept[i].clips) G<uint8_t>(at + kAmmoClips) = kept[i].clips;
+    }
+}
+
 // the wait between a weapon's shots. The frame of a first shot is part of it: the fire clip runs that frame too
 // and holds its next shot where the wait ends
 X86_EXTERN_FUNC(__imp__sub_001EEFD0);
@@ -344,7 +377,11 @@ X86_FUNC(sub_001EEFD0) {
     float& wait = G<float>(weapon + kWeaponWait);
     float rest = wait;
     float dt = Dt();
+    bool cheat = game::Opt().infinite_ammo && R32(kWorld) && R32(weapon + kWeaponOwner) == Player();
+    AmmoKept kept[2];
+    if (cheat) KeepAmmo(weapon, kept);
     __imp__sub_001EEFD0(ctx, base);
+    if (cheat) RestoreAmmo(weapon, kept);
     uint32_t me = R32(weapon + kWeaponOwner);
     if (me == Player()) {
         if (R32(weapon + kWeaponState) != 1 || wait != rest) g_idle_early = false;
@@ -352,6 +389,18 @@ X86_FUNC(sub_001EEFD0) {
     }
     if (wait == rest) return;
     wait = WholeFrames(wait, rest <= 0 && rest > -dt ? rest : -dt);
+}
+
+// the player's grenades, which a throw takes one from (0x1E8934)
+constexpr uint32_t kPlayerGrenades = 0x286;  // u16
+
+// the INFINITE GRENADES cheat: the player's count as it was before a throw
+X86_EXTERN_FUNC(__imp__sub_001E8830);
+X86_FUNC(sub_001E8830) {
+    bool cheat = game::Opt().infinite_grenades && R32(kWorld);
+    uint16_t had = cheat ? G<uint16_t>(Player() + kPlayerGrenades) : uint16_t(0);
+    __imp__sub_001E8830(ctx, base);
+    if (cheat && G<uint16_t>(Player() + kPlayerGrenades) < had) G<uint16_t>(Player() + kPlayerGrenades) = had;
 }
 
 // animation controller
