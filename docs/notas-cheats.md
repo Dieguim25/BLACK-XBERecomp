@@ -49,7 +49,8 @@ Endereços do xbe USA, que o recomp usa também para o disco europeu.
 | 15 | 4 | fecha o jogo (modelo fora da fase) |
 | 16 | 5 | M16 (m16) |
 
+- **Modelo presente na fase:** o carregamento do modelo (0x1C5CF6) faz a chave com `sub_C09F0(hash lo, hash hi, 0x48000000, 0xE69A1DD7)` (resultado em edx:eax) e procura com `sub_1F83E0([0x2D45D8], chave lo, chave hi)`; 0 = a fase não tem o modelo (erro de disco ou trava). O recomp faz essa busca a cada 500 ms no tique da arma e mostra no F9 só os tipos encontrados (`weapon: types with a model in the level` no log).
+
 ### Falta
-- Limitar a lista do F9 aos tipos cujo modelo existe na fase. A ideia é mapear tipo → código e conferir `Levels\Level_NN\fpguns\bg1_<código>.*`.
-- Dar nome aos tipos que faltam.
-- Tirar o DIAG (`LogWeaponTypes`) antes de juntar no main.
+- Testar a lista filtrada em várias fases e confirmar os nomes dos tipos 4, 7 e 8 a 15.
+- Juntar no main depois do teste.

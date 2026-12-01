@@ -3,6 +3,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <initializer_list>
 #include <string>
 #include <thread>
 
@@ -387,27 +388,58 @@ uint32_t TypeRow(int type) {
     return R32(types + 4) + uint32_t(type) * kTypeRow;
 }
 
-// DIAG (temporary): each type's whole row and the head of its data, once per level
-void LogWeaponTypes() {
-    static uint32_t logged_for = 0;
-    uint32_t types = R32(kWeaponTypes) ? R32(R32(kWeaponTypes)) : 0;
-    if (!types || logged_for == types) return;
-    logged_for = types;
-    for (int t = 0; t < int(G<uint8_t>(types + 1)); t++) {
-        uint32_t r = R32(types + 4) + uint32_t(t) * kTypeRow;
-        uint32_t d = R32(r + 8);
-        LOGR("weapon type %d row: %08X %08X %08X %08X %08X %08X %08X %08X", t, R32(r), R32(r + 4), R32(r + 8),
-             R32(r + 12), R32(r + 16), R32(r + 20), R32(r + 24), R32(r + 28));
-        if (d)
-            LOGR("weapon type %d data: %08X %08X %08X %08X %08X %08X %08X %08X", t, R32(d), R32(d + 4), R32(d + 8),
-                 R32(d + 12), R32(d + 16), R32(d + 20), R32(d + 24), R32(d + 28));
+// Which types the level has a first person model for, as the model's load looks it up (0x1C5CF6): the type's hash
+// made into the model's key, then found among the level's resources. A type without one stops the game
+constexpr uint32_t kResourceKey = 0x0C09F0;  // (hash low, high, kind low, kind high), edx:eax the key
+constexpr uint32_t kModelKind[] = {0x48000000, 0xE69A1DD7};
+constexpr uint32_t kFindResource = 0x1F83E0;  // (resources, key low, high), 0 when the level has none
+constexpr uint32_t kResources = 0x2D45D8;
+constexpr uint64_t kAvailableEvery = 500;  // the level's resources load as it streams in
+
+std::atomic<uint32_t> g_weapon_available{0};  // a bit per type, for the F9 window
+
+// a guest call whose result is edx:eax, the registers and the stack as they were
+uint64_t CallGuest64(X86Context& ctx, uint8_t* base, uint32_t fn, std::initializer_list<uint32_t> args) {
+    uint32_t saved[] = {ctx.eax, ctx.ecx, ctx.edx, ctx.ebx, ctx.esi, ctx.edi, ctx.ebp, ctx.esp};
+    for (auto p = args.end(); p != args.begin();) {
+        ctx.esp -= 4;
+        W32(ctx.esp, *--p);
     }
-    LOGR("weapon types header: %08X %08X %08X %08X", R32(types), R32(types + 4), R32(types + 8), R32(types + 12));
+    ctx.esp -= 4;
+    W32(ctx.esp, 0xFFFFFFF0u);  // as kernel::CallGuest: the call returns through the host stack
+    x86_icall(ctx, base, fn);
+    uint64_t result = uint64_t(ctx.edx) << 32 | ctx.eax;
+    ctx.eax = saved[0], ctx.ecx = saved[1], ctx.edx = saved[2], ctx.ebx = saved[3];
+    ctx.esi = saved[4], ctx.edi = saved[5], ctx.ebp = saved[6], ctx.esp = saved[7];
+    return result;
+}
+
+bool ModelLoaded(X86Context& ctx, uint8_t* base, uint32_t row) {
+    if (!R32(row) && !R32(row + 4)) return false;
+    uint64_t key = CallGuest64(ctx, base, kResourceKey, {R32(row), R32(row + 4), kModelKind[0], kModelKind[1]});
+    return CallGuest(ctx, kFindResource, {R32(kResources), uint32_t(key), uint32_t(key >> 32)}) != 0;
+}
+
+void UpdateAvailable(X86Context& ctx, uint8_t* base) {
+    static uint64_t checked = 0;
+    static uint32_t logged = ~0u;
+    uint64_t now = NowMs();
+    if (now - checked < kAvailableEvery) return;
+    checked = now;
+    uint32_t types = R32(kWeaponTypes) ? R32(R32(kWeaponTypes)) : 0;
+    uint32_t mask = 0;
+    for (int t = 0; types && R32(kResources) && t < int(G<uint8_t>(types + 1)) && t < 32; t++) {
+        uint32_t row = R32(types + 4) + uint32_t(t) * kTypeRow;
+        if (R32(row + 8) && ModelLoaded(ctx, base, row)) mask |= 1u << t;
+    }
+    g_weapon_available = mask;
+    if (mask != logged) LOGR("weapon: types with a model in the level %08X", mask);
+    logged = mask;
 }
 
 void GiveWeapon(X86Context& ctx, uint32_t weapon, int type) {
     uint32_t row = TypeRow(type);
-    if (!row || !R32(row + 8)) return;
+    if (!row || !R32(row + 8) || type >= 32 || !(g_weapon_available & 1u << type)) return;
     uint32_t saved[] = {ctx.eax, ctx.ebx, ctx.ecx, ctx.edx, ctx.esi, ctx.edi, ctx.ebp};
     uint32_t player = Player();
     // the pickup animation's hold on the model: only while that animation runs, 0 at other times (0x1C5D13)
@@ -501,13 +533,11 @@ X86_FUNC(sub_001EEFD0) {
     float dt = Dt();
     bool cheat = game::Opt().infinite_ammo && R32(kWorld) && R32(weapon + kWeaponOwner) == Player();
     if (R32(kWorld) && R32(weapon + kWeaponOwner) == Player() && R32(Player() + kPlayerWeapon) == weapon) {
+        UpdateAvailable(ctx, base);
         int type = g_weapon_request.exchange(-1);
         if (type >= 0) GiveWeapon(ctx, weapon, type);
     }
-    if (R32(kWorld) && R32(weapon + kWeaponOwner) == Player()) {
-        RefreshModel();
-        LogWeaponTypes();
-    }
+    if (R32(kWorld) && R32(weapon + kWeaponOwner) == Player()) RefreshModel();
     AmmoKept kept[2];
     if (cheat) KeepAmmo(weapon, kept);
     __imp__sub_001EEFD0(ctx, base);
@@ -896,6 +926,9 @@ int WeaponTypeCount() {
     uint32_t types = R32(kWorld) && R32(kWeaponTypes) ? R32(R32(kWeaponTypes)) : 0;
     return types ? int(G<uint8_t>(types + 1)) : 0;
 }
+
+// a type the level has the first person model for
+bool WeaponAvailable(int type) { return type >= 0 && type < 32 && (g_weapon_available & 1u << type); }
 
 void RequestWeapon(int type) { g_weapon_request.store(type); }
 

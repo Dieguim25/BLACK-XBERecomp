@@ -988,10 +988,16 @@ namespace {
 
 // a weapon type's name where it is known, else its number
 std::string WeaponName(int type) {
-    static const char* const kKnown[] = {"PISTOL", "SHOTGUN"};
-    if (type == 5) return "AK-47";
-    if (type >= 0 && type < int(std::size(kKnown))) return Ui(kKnown[type]);
-    return Ui("WEAPON") + " " + std::to_string(type);
+    switch (type) {
+        case 0: return Ui("PISTOL");
+        case 1: return Ui("SHOTGUN");
+        case 2: return "Sniper";
+        case 3: return "Uzi";
+        case 5: return "AK-47";
+        case 6: return "RPG";
+        case 16: return "M16";
+        default: return Ui("WEAPON") + " " + std::to_string(type);
+    }
 }
 
 // the quick cheats window: a box per cheat, applied and saved as it is ticked
@@ -1025,17 +1031,22 @@ void DrawCheats() {
         }
         if (changed) Save();
         // a weapon of the level's in the player's hand
+        // only the types the level has the model for: another one stops the game
         static int g_weapon = 0;
         int types = game::WeaponTypeCount();
-        if (types > 0) {
+        int first = -1;
+        for (int t = 0; t < types && first < 0; t++)
+            if (game::WeaponAvailable(t)) first = t;
+        if (first >= 0) {
             ImGui::Spacing();
             Section("WEAPON");
-            g_weapon = std::clamp(g_weapon, 0, types - 1);
+            if (!game::WeaponAvailable(g_weapon)) g_weapon = first;
             std::string name = WeaponName(g_weapon);
             ImGui::SetNextItemWidth(em * 12);
             if (ImGui::BeginCombo("##weapon", name.c_str())) {
                 for (int t = 0; t < types; t++)
-                    if (ImGui::Selectable(WeaponName(t).c_str(), t == g_weapon)) g_weapon = t;
+                    if (game::WeaponAvailable(t) && ImGui::Selectable(WeaponName(t).c_str(), t == g_weapon))
+                        g_weapon = t;
                 ImGui::EndCombo();
             }
             ImGui::SameLine();

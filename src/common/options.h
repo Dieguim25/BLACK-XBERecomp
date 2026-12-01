@@ -61,6 +61,7 @@ Options& Opt();
 // the F9 window's weapon list (hooks.cpp): the level's weapon types, 0 out of a level, and one put in the
 // player's hand at the next weapon tick
 int WeaponTypeCount();
+bool WeaponAvailable(int type);  // the level has its first person model
 void RequestWeapon(int type);
 // one of kLanguages for a language setting: "auto" is the Windows display language, English when the game lacks it
 std::string ResolveLanguage(const std::string& setting);
