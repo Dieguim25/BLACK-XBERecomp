@@ -20,6 +20,24 @@ Requer Python 3.8 ou mais novo. Usa só a biblioteca padrão, sem instalar nada.
 
 3. Abra o jogo.
 
+### Versão e idioma
+
+O script reconhece a versão pelos arquivos:
+
+- **USA:** tem só `MainUS.bin`. O inglês é traduzido, sem perguntas.
+- **Europa:** tem `MainUK.bin` e os outros idiomas. O script pergunta qual idioma do jogo vira português:
+  1. **Inglês:** no recomp, deixe IDIOMA em Inglês.
+  2. **Espanhol:** com o Windows em português, o recomp já escolhe esse idioma, e o menu do recomp também fica em PT-BR.
+  3. **Os dois (recomendado):** funciona com qualquer uma das duas opções de idioma.
+
+Para não responder à pergunta, use `--idioma ingles`, `--idioma espanhol` ou `--idioma ambos`:
+
+```
+python tools\ptbr\aplicar_traducao.py assets --idioma ambos
+```
+
+Sem um terminal para responder, o script traduz os dois. O idioma que não for escolhido volta ao original, caso uma execução anterior o tenha traduzido.
+
 O script altera:
 
 | Arquivo | Versão | O que muda |

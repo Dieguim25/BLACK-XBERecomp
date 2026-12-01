@@ -1,11 +1,16 @@
 """Aplica a tradução PT-BR do Black (Xbox) nos arquivos do SEU jogo.
 
-Uso:  python aplicar_traducao.py <pasta do jogo>
+Uso:  python aplicar_traducao.py <pasta do jogo> [--idioma ingles|espanhol|ambos]
       (a pasta com default.xbe e language\\; por exemplo a pasta assets do recomp)
 
+A versão é reconhecida pelos arquivos: a USA tem só MainUS.bin; a Europa tem MainUK.bin e os
+outros idiomas. Na Europa o script pergunta qual idioma do jogo vira português: o inglês, o
+espanhol ou os dois (ou use --idioma para não perguntar; sem terminal, traduz os dois). O idioma
+que não for escolhido volta ao original, se uma execução anterior o tinha traduzido.
+
 O que faz, só com a biblioteca padrão do Python 3.8+:
-  - language/strings/MainUS.bin (USA), MainUK.bin e MainSp.bin (Europa): troca os textos pelos de
-    traducao_ptbr.json, pelo ID de cada texto; os demais ficam como estão;
+  - language/strings/MainUS.bin (USA), MainUK.bin e/ou MainSp.bin (Europa): troca os textos pelos
+    de traducao_ptbr.json, pelo ID de cada texto; os demais ficam como estão;
   - language/fonts/Small.bin e Big.bin: desenha Ã/ã (e Õ/õ na Big) a partir do A, do O e do til do Ñ
     da própria fonte, reaproveitando glifos que nenhum idioma usa (Ÿ ÿ Ý ý), sem mudar o tamanho.
 Antes de alterar, guarda os originais em language/_original_ptbr/ (uma vez só). Rodar de novo
@@ -212,31 +217,110 @@ def original(lang, rel):
         return f.read()
 
 
+IDIOMAS = {'ingles': ['MainUK.bin'], 'espanhol': ['MainSp.bin'], 'ambos': ['MainUK.bin', 'MainSp.bin']}
+OUTROS = ('MainFr.bin', 'MainGe.bin', 'MainIt.bin')
+
+
+def argumentos(args):
+    pasta, idioma = None, None
+    i = 0
+    while i < len(args):
+        if args[i] == '--idioma' and i + 1 < len(args):
+            idioma = args[i + 1].lower()
+            i += 2
+        elif args[i].startswith('--idioma='):
+            idioma = args[i].split('=', 1)[1].lower()
+            i += 1
+        elif pasta is None:
+            pasta = args[i]
+            i += 1
+        else:
+            return None, None
+    if idioma is not None:
+        idioma = idioma.replace('inglês', 'ingles')
+        if idioma not in IDIOMAS:
+            return None, None
+    return pasta, idioma
+
+
+def perguntar():
+    print()
+    print('Versão europeia: o jogo tem inglês, francês, alemão, italiano e espanhol.')
+    print('Qual idioma do jogo deve virar português?')
+    print('  1) Inglês   (o jogo em inglês fica em PT-BR)')
+    print('  2) Espanhol (o jogo em espanhol fica em PT-BR, e o menu do recomp também)')
+    print('  3) Os dois  (recomendado)')
+    while True:
+        try:
+            r = input('Escolha [3]: ').strip()
+        except EOFError:
+            r = ''
+        if r in ('', '3'):
+            return 'ambos'
+        if r == '1':
+            return 'ingles'
+        if r == '2':
+            return 'espanhol'
+        print('Digite 1, 2 ou 3.')
+
+
+def restaurar(lang, rel):
+    """volta o arquivo ao original guardado, se houver; True se restaurou"""
+    copia = os.path.join(lang, '_original_ptbr', rel)
+    if not os.path.exists(copia):
+        return False
+    shutil.copy2(copia, os.path.join(lang, rel))
+    return True
+
+
 def main():
-    if len(sys.argv) != 2:
+    pasta, idioma = argumentos(sys.argv[1:])
+    if not pasta:
         print(__doc__)
         return 1
-    jogo = sys.argv[1]
-    lang = next((os.path.join(jogo, n) for n in ('language', 'Language') if os.path.isdir(os.path.join(jogo, n))), None)
+    lang = next((os.path.join(pasta, n) for n in ('language', 'Language') if os.path.isdir(os.path.join(pasta, n))), None)
     if not lang:
-        print('Não achei a pasta language em', jogo)
+        print('Não achei a pasta language em', pasta)
         return 1
+    tem = lambda nome: os.path.exists(os.path.join(lang, 'strings', nome))
     with open(os.path.join(AQUI, 'traducao_ptbr.json'), encoding='utf-8') as f:
         traducao = json.load(f)
 
-    feitos = 0
-    for nome in ('MainUS.bin', 'MainUK.bin', 'MainSp.bin'):
+    if tem('MainUS.bin') and not tem('MainUK.bin'):
+        print('Versão reconhecida: USA (só inglês).')
+        if idioma and idioma != 'ingles':
+            print('A versão USA não tem espanhol: o inglês será traduzido.')
+        alvos, fora = ['MainUS.bin'], []
+    elif tem('MainUK.bin'):
+        outros = [n[4:6] for n in ('MainSp.bin',) + OUTROS if tem(n)]
+        print('Versão reconhecida: Europa (%s).' % ', '.join(['UK'] + outros))
+        if not tem('MainSp.bin'):
+            print('Sem MainSp.bin: só o inglês será traduzido.')
+            alvos, fora = ['MainUK.bin'], []
+        else:
+            if idioma is None:
+                idioma = perguntar() if sys.stdin and sys.stdin.isatty() else 'ambos'
+            alvos = IDIOMAS[idioma]
+            fora = [n for n in IDIOMAS['ambos'] if n not in alvos]
+    else:
+        print('Nenhum MainUS.bin ou MainUK.bin em', os.path.join(lang, 'strings'))
+        return 1
+
+    for nome in alvos:
         rel = os.path.join('strings', nome)
-        if not os.path.exists(os.path.join(lang, rel)):
-            continue
         novo, n = montar_textos(original(lang, rel), traducao)
         with open(os.path.join(lang, rel), 'wb') as f:
             f.write(novo)
         print('%-11s %d textos traduzidos' % (nome, n))
-        feitos += 1
-    if not feitos:
-        print('Nenhum MainUS.bin, MainUK.bin ou MainSp.bin em', os.path.join(lang, 'strings'))
-        return 1
+    for nome in fora:
+        if restaurar(lang, os.path.join('strings', nome)):
+            print('%-11s voltou ao original' % nome)
+        else:
+            print('%-11s mantido como está' % nome)
+    if fora == ['MainUK.bin']:
+        print('Aviso: com o Windows em português o recomp já escolhe o espanhol, então o jogo abre em PT-BR.')
+    elif fora == ['MainSp.bin']:
+        print('Aviso: no recomp, deixe IDIOMA em Inglês; em Espanhol o jogo ficaria em espanhol.')
 
     for nome, remover in (('Small.bin', 'Ÿÿ'), ('Big.bin', 'ŸÿÝý')):
         rel = os.path.join('fonts', nome)
