@@ -9,6 +9,22 @@ Nenhum arquivo do jogo vem aqui. O script gera os arquivos traduzidos a partir d
 
 ## Como usar
 
+### Jeito mais fácil: `traduzir.bat`
+
+Na raiz do projeto, dê dois cliques em **`traduzir.bat`**, com o jogo fechado. Ele:
+
+- acha a pasta do jogo sozinho: usa `out\build\release\assets` se existir, senão a `assets` da raiz;
+- usa o Python instalado no PC. Se não houver, baixa o **Python embutido** (versão "embeddable", cerca de 11 MB) de python.org para `tools\ptbr\python` e usa esse nas próximas vezes, sem instalar nada no Windows;
+- roda a tradução e pergunta o idioma, se o jogo for da Europa.
+
+Também aceita a pasta e o idioma pelo terminal:
+
+```
+traduzir.bat "C:\caminho\do\jogo" ambos
+```
+
+O resto desta seção explica como rodar o script direto com o Python.
+
 ### Requisitos
 
 - **Python 3.6 ou mais novo** (testado no 3.15), de https://www.python.org/downloads/. Na instalação, marque **"Add python.exe to PATH"**. Usa só a biblioteca padrão, sem instalar mais nada. No Windows, se o comando `python` não funcionar, use `py`.
