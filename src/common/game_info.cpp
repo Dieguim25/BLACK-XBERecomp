@@ -156,6 +156,7 @@ std::string SystemLanguage() {
         case LANG_GERMAN: return "deu";
         case LANG_ITALIAN: return "ita";
         case LANG_SPANISH: return "esp";
+        case LANG_PORTUGUESE: return "esp";  // this build carries Brazilian Portuguese in the Spanish slot
         default: return "int";
     }
 }
