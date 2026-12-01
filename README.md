@@ -77,7 +77,7 @@ git clone https://github.com/TGP482/BLACK-XBERecomp.git
 ```
 
 ### 2. Add the Required Game Files
-Place your extracted game data files in the `assets` folder. `default.xbe` from the USA release must be there, with the rest of the game's files beside it.
+Place your extracted game data files in the `assets` folder. `default.xbe` from the USA or the Europe release must be there, with the rest of the game's files beside it. The code is recompiled from the USA one: `build.bat` converts a Europe `default.xbe` first (`tools/europe_to_us.ps1`) and keeps the original as `default.xbe.europa`.
 
 
 ### 3. Install Dependencies
