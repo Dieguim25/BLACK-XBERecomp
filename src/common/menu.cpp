@@ -986,6 +986,14 @@ void ToggleCheats() {
 
 namespace {
 
+// a weapon type's name where it is known, else its number
+std::string WeaponName(int type) {
+    static const char* const kKnown[] = {"PISTOL", "SHOTGUN"};
+    if (type == 5) return "AK-47";
+    if (type >= 0 && type < int(std::size(kKnown))) return Ui(kKnown[type]);
+    return Ui("WEAPON") + " " + std::to_string(type);
+}
+
 // the quick cheats window: a box per cheat, applied and saved as it is ticked
 void DrawCheats() {
     struct Cheat {
@@ -1016,6 +1024,23 @@ void DrawCheats() {
             if (ImGui::Checkbox(label.c_str(), c.flag)) changed = true;
         }
         if (changed) Save();
+        // a weapon of the level's in the player's hand
+        static int g_weapon = 0;
+        int types = game::WeaponTypeCount();
+        if (types > 0) {
+            ImGui::Spacing();
+            Section("WEAPON");
+            g_weapon = std::clamp(g_weapon, 0, types - 1);
+            std::string name = WeaponName(g_weapon);
+            ImGui::SetNextItemWidth(em * 12);
+            if (ImGui::BeginCombo("##weapon", name.c_str())) {
+                for (int t = 0; t < types; t++)
+                    if (ImGui::Selectable(WeaponName(t).c_str(), t == g_weapon)) g_weapon = t;
+                ImGui::EndCombo();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button(Ui("EQUIP").c_str())) game::RequestWeapon(g_weapon);
+        }
         ImGui::Spacing();
         ImGui::TextDisabled("%s", Ui("Silver weapons from the next level or checkpoint load", false).c_str());
         ImGui::TextDisabled("%s", Ui("Escape closes", false).c_str());

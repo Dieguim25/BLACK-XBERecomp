@@ -36,6 +36,7 @@ std::atomic<uint64_t> g_take_ms{0};     // TakeMouse, asked every tick in play
 std::atomic<uint64_t> g_capture_ms{0};  // PressedKey
 std::atomic<bool> g_settle{false};
 std::atomic<uint64_t> g_confirm_until{0};
+std::atomic<uint64_t> g_switch_until{0};  // TapWeaponSwitch's press
 std::atomic<bool> g_menu{false};
 std::atomic<bool> g_keyboard{true};
 std::atomic<bool> g_text{false};
@@ -66,6 +67,7 @@ constexpr int kHostKey = -2;
 constexpr int kWalk = -3;
 constexpr int kFirstButtonBit = 8;
 constexpr int kStart = 12;
+constexpr int kWeaponUp = 11;  // the change weapon button
 constexpr int kFirstMoveKey = 16;
 constexpr int kFirstLookKey = 20;
 constexpr int kStickMax = 32767;
@@ -397,6 +399,7 @@ void Keyboard(Pad& p) {
     // Enter, Space and Backspace act in menus only; in play they do what they are bound to, in a name they type
     bool confirm = !play && !g_text && (Down(VK_RETURN) || Down(VK_SPACE));
     if (confirm || NowMs() < g_confirm_until) p.analog[0] = 0xFF;
+    if (play && NowMs() < g_switch_until) p.buttons |= uint16_t(1u << (kWeaponUp - kFirstButtonBit));
     if ((!play && !g_text && Down(VK_BACK)) || (g_menu && Down(VK_RBUTTON))) p.analog[1] = 0xFF;
     // the arrows, kFixed's first four, are the dpad's bits
     if (!play) {
@@ -451,6 +454,8 @@ int TakeWheel() { return g_wheel.exchange(0); }
 bool LeftButton() { return Active() && !g_settle && Down(VK_LBUTTON); }
 
 void TapConfirm() { g_confirm_until = NowMs() + kTapMs; }
+
+void TapWeaponSwitch() { g_switch_until = NowMs() + kTapMs; }
 
 void SetTextEntry(bool on) {
     if (g_text.exchange(on) == on) return;

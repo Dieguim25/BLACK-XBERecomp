@@ -1,13 +1,17 @@
 // Hooks for default.xbe
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
+#include <string>
 #include <thread>
 
 #include "app/app.h"
+#include "common/menu.h"
 #include "common/mouse_keyboard.h"
 #include "common/options.h"
 #include "core/input.h"
+#include "core/log.h"
 #include "game/layout.h"
 #include "xdk/d3d8.h"
 #include "xdk/hle.h"
@@ -343,6 +347,124 @@ constexpr uint32_t kAmmoTotal = 0x14;  // u32, the rounds left in all
 constexpr uint32_t kAmmoClip = 0x18;   // u16, in the magazine
 constexpr uint32_t kAmmoClips = 0x1A;  // u8, the magazines a reload takes from
 
+// The weapon types of the level: [[kWeaponTypes]] has their count at +1 and at +4 a row of 0x20 per type, a
+// weapon's +0xE8: the 64 bit hash of its first person model at +0 and +4, its data at +8 (0x14090 finds a type by
+// the hash)
+constexpr uint32_t kWeaponTypes = 0x2D12D0;
+constexpr uint32_t kTypeRow = 0x20;
+// a weapon picked up in place of the one in hand, as the swap event does (0x1E88B9): the model and animations for
+// the hash on the player, the old ammunition given back, the weapon made over as the new type
+constexpr uint32_t kLoadWeaponModel = 0x1C5CD0;  // ebx the character, stack the hash
+constexpr uint32_t kPlayerPickupHold = 0x258;     // what kLoadWeaponModel writes through
+constexpr uint32_t kFreeAmmo = 0x1C2A30;         // ebx the weapon
+constexpr uint32_t kMakeWeapon = 0x1C9FA0;       // ecx the owner, edx the weapon, al the type, stack 0
+
+std::atomic<int> g_weapon_request{-1};  // the F9 window's EQUIP, taken by the player's next weapon tick
+
+uint64_t NowMs() {
+    using namespace std::chrono;
+    return uint64_t(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
+}
+
+// RefreshModel's progress, on the game thread only
+struct Refresh {
+    enum Stage { Idle, Away, Settle, Back } stage = Idle;
+    uint32_t weapon = 0;  // the one equipped
+    uint64_t since = 0;   // the stage's start
+    int taps = 0;
+    uint64_t tapped = 0;  // the last press
+};
+Refresh g_refresh;
+constexpr uint64_t kRefreshRetry = 900;    // a press the game did not take is pressed again
+constexpr uint64_t kRefreshSettle = 700;
+constexpr uint64_t kRefreshGiveUp = 6000;  // per stage
+constexpr int kRefreshTaps = 6;
+void RefreshModel();
+
+uint32_t TypeRow(int type) {
+    uint32_t types = R32(kWeaponTypes) ? R32(R32(kWeaponTypes)) : 0;
+    if (!types || type < 0 || type >= int(G<uint8_t>(types + 1))) return 0;
+    return R32(types + 4) + uint32_t(type) * kTypeRow;
+}
+
+// DIAG (temporary): each type's whole row and the head of its data, once per level
+void LogWeaponTypes() {
+    static uint32_t logged_for = 0;
+    uint32_t types = R32(kWeaponTypes) ? R32(R32(kWeaponTypes)) : 0;
+    if (!types || logged_for == types) return;
+    logged_for = types;
+    for (int t = 0; t < int(G<uint8_t>(types + 1)); t++) {
+        uint32_t r = R32(types + 4) + uint32_t(t) * kTypeRow;
+        uint32_t d = R32(r + 8);
+        LOGR("weapon type %d row: %08X %08X %08X %08X %08X %08X %08X %08X", t, R32(r), R32(r + 4), R32(r + 8),
+             R32(r + 12), R32(r + 16), R32(r + 20), R32(r + 24), R32(r + 28));
+        if (d)
+            LOGR("weapon type %d data: %08X %08X %08X %08X %08X %08X %08X %08X", t, R32(d), R32(d + 4), R32(d + 8),
+                 R32(d + 12), R32(d + 16), R32(d + 20), R32(d + 24), R32(d + 28));
+    }
+    LOGR("weapon types header: %08X %08X %08X %08X", R32(types), R32(types + 4), R32(types + 8), R32(types + 12));
+}
+
+void GiveWeapon(X86Context& ctx, uint32_t weapon, int type) {
+    uint32_t row = TypeRow(type);
+    if (!row || !R32(row + 8)) return;
+    uint32_t saved[] = {ctx.eax, ctx.ebx, ctx.ecx, ctx.edx, ctx.esi, ctx.edi, ctx.ebp};
+    uint32_t player = Player();
+    // the pickup animation's hold on the model: only while that animation runs, 0 at other times (0x1C5D13)
+    if (R32(player + kPlayerPickupHold)) {
+        ctx.ebx = player;
+        ctx.edi = player;
+        CallGuest(ctx, kLoadWeaponModel, {R32(row), R32(row + 4)});
+    }
+    ctx.ebx = weapon;
+    CallGuest(ctx, kFreeAmmo, {});
+    ctx.ecx = player;
+    ctx.edx = weapon;
+    ctx.eax = (ctx.eax & ~0xFFu) | uint32_t(type & 0xFF);
+    CallGuest(ctx, kMakeWeapon, {0});
+    ctx.eax = saved[0], ctx.ebx = saved[1], ctx.ecx = saved[2], ctx.edx = saved[3];
+    ctx.esi = saved[4], ctx.edi = saved[5], ctx.ebp = saved[6];
+    LOGR("weapon: equipped type %d", type);
+    g_refresh = {Refresh::Away, weapon, NowMs(), 0};
+}
+
+// The first person model follows the weapon in hand only as the hand changes, and an EQUIP keeps the same weapon:
+// the change weapon button is pressed to switch away and once more to come back, as a player would. A player
+// with one weapon has nothing to switch to: it gives up after a while
+void RefreshModel() {
+    Refresh& r = g_refresh;
+    if (r.stage == Refresh::Idle || app::MenuOpen()) return;
+    uint64_t now = NowMs();
+    uint32_t hand = R32(Player() + kPlayerWeapon);
+    if (now - r.since > kRefreshGiveUp || r.taps > kRefreshTaps) {
+        r.stage = Refresh::Idle;
+        return;
+    }
+    switch (r.stage) {
+        case Refresh::Away:
+            if (hand != r.weapon) {
+                r = {Refresh::Settle, r.weapon, now, r.taps};
+            } else if (now - r.tapped > kRefreshRetry) {
+                input::TapWeaponSwitch();
+                r.tapped = now, r.taps++;
+            }
+            break;
+        case Refresh::Settle:  // the switch's animation runs out before the press back
+            if (now - r.since > kRefreshSettle) r = {Refresh::Back, r.weapon, now, r.taps};
+            break;
+        case Refresh::Back:
+            if (hand == r.weapon) {
+                r.stage = Refresh::Idle;
+            } else if (now - r.tapped > kRefreshRetry) {
+                input::TapWeaponSwitch();
+                r.tapped = now, r.taps++;
+            }
+            break;
+        default:
+            break;
+    }
+}
+
 // the INFINITE AMMO cheat: the player's counts as they were before the weapon's tick, put back where it spent
 struct AmmoKept {
     uint32_t at = 0;
@@ -378,6 +500,14 @@ X86_FUNC(sub_001EEFD0) {
     float rest = wait;
     float dt = Dt();
     bool cheat = game::Opt().infinite_ammo && R32(kWorld) && R32(weapon + kWeaponOwner) == Player();
+    if (R32(kWorld) && R32(weapon + kWeaponOwner) == Player() && R32(Player() + kPlayerWeapon) == weapon) {
+        int type = g_weapon_request.exchange(-1);
+        if (type >= 0) GiveWeapon(ctx, weapon, type);
+    }
+    if (R32(kWorld) && R32(weapon + kWeaponOwner) == Player()) {
+        RefreshModel();
+        LogWeaponTypes();
+    }
     AmmoKept kept[2];
     if (cheat) KeepAmmo(weapon, kept);
     __imp__sub_001EEFD0(ctx, base);
@@ -758,3 +888,15 @@ void SkipVideo(X86Context&, uint8_t*) {
     bool intro = name.rfind("LO_", 0) == 0 || name.rfind("02_", 0) == 0;
     if (pressed || (game::Opt().skip_intros && intro)) G<uint8_t>(player + kFilmStop) = 1;
 }
+
+namespace game {
+
+// the F9 window's weapon list: the level's weapon types, 0 out of a level
+int WeaponTypeCount() {
+    uint32_t types = R32(kWorld) && R32(kWeaponTypes) ? R32(R32(kWeaponTypes)) : 0;
+    return types ? int(G<uint8_t>(types + 1)) : 0;
+}
+
+void RequestWeapon(int type) { g_weapon_request.store(type); }
+
+}  // namespace game
