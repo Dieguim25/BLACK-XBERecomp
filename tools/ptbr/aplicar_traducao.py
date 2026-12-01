@@ -8,7 +8,7 @@ outros idiomas. Na Europa o script pergunta qual idioma do jogo vira português:
 espanhol ou os dois (ou use --idioma para não perguntar; sem terminal, traduz os dois). O idioma
 que não for escolhido volta ao original, se uma execução anterior o tinha traduzido.
 
-O que faz, só com a biblioteca padrão do Python 3.8+:
+O que faz, só com a biblioteca padrão do Python 3.6+:
   - language/strings/MainUS.bin (USA), MainUK.bin e/ou MainSp.bin (Europa): troca os textos pelos
     de traducao_ptbr.json, pelo ID de cada texto; os demais ficam como estão;
   - language/fonts/Small.bin e Big.bin: desenha Ã/ã (e Õ/õ na Big) a partir do A, do O e do til do Ñ
@@ -20,6 +20,7 @@ Nenhum arquivo do jogo vem com este patch: tudo é gerado a partir dos arquivos 
 import json
 import os
 import shutil
+import stat
 import struct
 import sys
 
@@ -206,6 +207,14 @@ def montar_fonte(d, remover):
 
 
 # ---------------------------------------------------------------- principal
+def gravar(caminho, dados):
+    """grava, tirando antes o somente leitura (arquivos copiados de um DVD costumam vir assim)"""
+    if os.path.exists(caminho):
+        os.chmod(caminho, stat.S_IREAD | stat.S_IWRITE)
+    with open(caminho, 'wb') as f:
+        f.write(dados)
+
+
 def original(lang, rel):
     """o arquivo original: o guardado em _original_ptbr, guardando-o na primeira vez"""
     atual = os.path.join(lang, rel)
@@ -269,7 +278,8 @@ def restaurar(lang, rel):
     copia = os.path.join(lang, '_original_ptbr', rel)
     if not os.path.exists(copia):
         return False
-    shutil.copy2(copia, os.path.join(lang, rel))
+    with open(copia, 'rb') as f:
+        gravar(os.path.join(lang, rel), f.read())
     return True
 
 
@@ -309,8 +319,7 @@ def main():
     for nome in alvos:
         rel = os.path.join('strings', nome)
         novo, n = montar_textos(original(lang, rel), traducao)
-        with open(os.path.join(lang, rel), 'wb') as f:
-            f.write(novo)
+        gravar(os.path.join(lang, rel), novo)
         print('%-11s %d textos traduzidos' % (nome, n))
     for nome in fora:
         if restaurar(lang, os.path.join('strings', nome)):
@@ -331,8 +340,7 @@ def main():
         if novo is None:
             print('%-11s já tinha Ã/ã, mantida' % nome)
             continue
-        with open(os.path.join(lang, rel), 'wb') as f:
-            f.write(novo)
+        gravar(os.path.join(lang, rel), novo)
         print('%-11s Ã/ã%s adicionados' % (nome, ' e Õ/õ' if nome == 'Big.bin' else ''))
     print('Pronto. Originais em', os.path.join(lang, '_original_ptbr'))
     return 0

@@ -9,7 +9,13 @@ Nenhum arquivo do jogo vem aqui. O script gera os arquivos traduzidos a partir d
 
 ## Como usar
 
-Requer Python 3.8 ou mais novo. Usa só a biblioteca padrão, sem instalar nada.
+### Requisitos
+
+- **Python 3.6 ou mais novo** (testado no 3.15). Usa só a biblioteca padrão, sem instalar nada. No Windows, se o comando `python` não funcionar, use `py`, ou marque "Add python.exe to PATH" ao instalar o Python.
+- **Arquivos do jogo extraídos numa pasta.** O recomp também aceita a ISO direto em `assets`, mas o script precisa dos arquivos soltos. Para extrair uma ISO, use o `extract-xiso`.
+- **Versão original do disco:** USA ou Europa, as que o recomp aceita.
+
+### Passo a passo
 
 1. Coloque os arquivos do jogo na pasta `assets` do recomp, como de costume.
 2. Rode, apontando para a pasta que tem `language`:
