@@ -26,3 +26,6 @@ black.toml
 
 # Local temporary folder
 .local
+
+# Python embutido baixado pelo traduzir.bat
+/tools/ptbr/python/
