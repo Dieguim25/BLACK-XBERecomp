@@ -11,20 +11,41 @@ Nenhum arquivo do jogo vem aqui. O script gera os arquivos traduzidos a partir d
 
 ### Requisitos
 
-- **Python 3.6 ou mais novo** (testado no 3.15). Usa só a biblioteca padrão, sem instalar nada. No Windows, se o comando `python` não funcionar, use `py`, ou marque "Add python.exe to PATH" ao instalar o Python.
+- **Python 3.6 ou mais novo** (testado no 3.15), de https://www.python.org/downloads/. Na instalação, marque **"Add python.exe to PATH"**. Usa só a biblioteca padrão, sem instalar mais nada. No Windows, se o comando `python` não funcionar, use `py`.
 - **Arquivos do jogo extraídos numa pasta.** O recomp também aceita a ISO direto em `assets`, mas o script precisa dos arquivos soltos. Para extrair uma ISO, use o `extract-xiso`.
 - **Versão original do disco:** USA ou Europa, as que o recomp aceita.
 
 ### Passo a passo
 
-1. Coloque os arquivos do jogo na pasta `assets` do recomp, como de costume.
-2. Rode, apontando para a pasta que tem `language`:
+1. Coloque os arquivos do jogo na pasta `assets` do recomp, como de costume, e compile.
+2. Feche o jogo, se estiver aberto.
+3. Abra o PowerShell na pasta do projeto:
 
    ```
-   python tools\ptbr\aplicar_traducao.py assets
+   cd "C:\caminho\do\BLACK-XBERecomp"
    ```
 
-3. Abra o jogo.
+4. Rode o script, apontando para a pasta `assets` (a que tem `language`):
+
+   ```
+   python tools\ptbr\aplicar_traducao.py assets --idioma ambos
+   ```
+
+5. Abra o jogo. Não precisa compilar de novo: a tradução fica nos arquivos do jogo, não no código.
+
+### Qual pasta `assets`
+
+O jogo procura a pasta `assets` ao lado do `BLACK.exe` e, se não achar, nas pastas acima dele. Num build novo, sem outra pasta, é a `assets` da raiz do projeto. Se você criou uma `assets` dentro de `out\build\release`, é essa que o jogo usa, e o script tem que ser aplicado nela:
+
+```
+python tools\ptbr\aplicar_traducao.py out\build\release\assets --idioma ambos
+```
+
+### Conferindo
+
+- O menu do recomp (Esc ou F9) fica em português mesmo sem o script, porque essa parte está no código.
+- Os textos do jogo (menus, missões, legendas) só ficam em PT-BR depois do script.
+- **Jogo da Europa abrindo em espanhol:** o script ainda não foi aplicado na pasta que o jogo usa. Com o Windows em português, o recomp escolhe o espanhol, que neste fork é o lugar do PT-BR. Sem o script, aparece o espanhol original.
 
 ### Versão e idioma
 
