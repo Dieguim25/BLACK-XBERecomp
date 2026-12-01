@@ -391,6 +391,36 @@ X86_FUNC(sub_001EEFD0) {
     wait = WholeFrames(wait, rest <= 0 && rest > -dt ? rest : -dt);
 }
 
+// a character's health, scaled by the difficulty when read (0x15BB0) and set (0x13F10): 1200 full on the two
+// easier, 750 on the two harder
+constexpr uint32_t kCharacterHealth = 0x2F0;  // float
+constexpr float kUntouchable = 1.0e9f;
+
+// The INVINCIBILITY cheat. The player's own damage functions take the hit from the health and call the death
+// below 0 (0x1ED27C, 0x1ED59A, 0x1ED7CB, 0x1ED91D, 0x1EDA94, 0x1E795B); the enemies' are 0x1DF830 and 0x1DFA90.
+// While one runs the player's health stands far above any hit, so no death follows, then comes back: as it was
+// where the hit took some or all, or as the function left it where that is more, a heal. The hit still shows
+template <void (*Damage)(X86Context&, uint8_t*)>
+void Shielded(X86Context& ctx, uint8_t* base) {
+    if (!game::Opt().invincible || !R32(kWorld)) return Damage(ctx, base);
+    float& health = G<float>(Player() + kCharacterHealth);
+    float had = health;
+    health = kUntouchable;
+    Damage(ctx, base);
+    if (health < had || health > kUntouchable / 2) health = had;
+}
+
+X86_EXTERN_FUNC(__imp__sub_001ED1E0);
+X86_FUNC(sub_001ED1E0) { Shielded<__imp__sub_001ED1E0>(ctx, base); }
+X86_EXTERN_FUNC(__imp__sub_001ED2B0);
+X86_FUNC(sub_001ED2B0) { Shielded<__imp__sub_001ED2B0>(ctx, base); }
+X86_EXTERN_FUNC(__imp__sub_001ED700);
+X86_FUNC(sub_001ED700) { Shielded<__imp__sub_001ED700>(ctx, base); }
+X86_EXTERN_FUNC(__imp__sub_001ED990);
+X86_FUNC(sub_001ED990) { Shielded<__imp__sub_001ED990>(ctx, base); }
+X86_EXTERN_FUNC(__imp__sub_001E74B0);
+X86_FUNC(sub_001E74B0) { Shielded<__imp__sub_001E74B0>(ctx, base); }
+
 // the player's grenades, which a throw takes one from (0x1E8934)
 constexpr uint32_t kPlayerGrenades = 0x286;  // u16
 

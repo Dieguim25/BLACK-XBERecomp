@@ -36,6 +36,7 @@ namespace app {
 namespace {
 
 std::atomic<bool> g_open{false};
+std::atomic<bool> g_cheats{false};  // the quick cheats window, apart from the panel
 
 // the cover art's brass on black
 constexpr ImVec4 kPanelBg{0.035f, 0.03f, 0.025f, 0.94f};
@@ -239,7 +240,7 @@ enum RowId { kDisplayMode, kResolution, kRenderResolution, kMaxFps, kVsync, kFps
              kGyroAiming, kGyroSensitivity, kAimAssist, kGyroAxis, kGyroButton, kGyroButtonMode, kGyroRecenter,
              kGyroCalibrate, kColourBlind, kSensitivityVertical, kAimHorizontal, kAimVertical, kInvertMouseX,
              kControllerVertical, kPadAimHorizontal, kPadAimVertical, kInvertPadX, kTextureReplacement,
-             kTextureDumping, kDumpFormat, kDeadZone, kInfiniteAmmo, kInfiniteGrenades };
+             kTextureDumping, kDumpFormat, kDeadZone, kInfiniteAmmo, kInfiniteGrenades, kInvincible };
 
 using rows::Kind;
 using rows::Row;
@@ -278,6 +279,7 @@ constexpr Row kSettingsRows[] = {
     {Kind::Heading, -1, "CHEATS"},
     {Kind::Value, kInfiniteAmmo, "INFINITE AMMO"},
     {Kind::Value, kInfiniteGrenades, "INFINITE GRENADES"},
+    {Kind::Value, kInvincible, "INVINCIBILITY"},
 };
 
 const std::vector<Row>& InputRows() {
@@ -344,6 +346,7 @@ bool* ToggleFlag(Settings& s, int id) {
         case kAimAssist: return &o.aim_assist;
         case kInfiniteAmmo: return &o.infinite_ammo;
         case kInfiniteGrenades: return &o.infinite_grenades;
+        case kInvincible: return &o.invincible;
         default: return nullptr;
     }
 }
@@ -953,7 +956,7 @@ void rows::Defaults(int page) { RestoreDefaults(page); }
 
 bool rows::Enabled(const Row& row) { return row.kind != Kind::Value || !Greyed(row.id); }
 
-bool MenuOpen() { return g_open.load(std::memory_order_relaxed); }
+bool MenuOpen() { return g_open.load(std::memory_order_relaxed) || g_cheats.load(std::memory_order_relaxed); }
 
 bool Capturing() { return g_capture >= 0; }
 
@@ -965,10 +968,60 @@ void ToggleTextureReplacement() {
 void ToggleMenu() {
     bool open = !MenuOpen();
     g_open.store(open, std::memory_order_relaxed);
+    g_cheats.store(false, std::memory_order_relaxed);
     g_capture = -1;
     g_display_held = false;
     if (open) input::ReleaseCursor();
 }
+
+void ToggleCheats() {
+    bool open = !g_cheats.load(std::memory_order_relaxed);
+    g_open.store(false, std::memory_order_relaxed);
+    g_cheats.store(open, std::memory_order_relaxed);
+    g_capture = -1;
+    if (open) input::ReleaseCursor();
+}
+
+namespace {
+
+// the quick cheats window: a box per cheat, applied and saved as it is ticked
+void DrawCheats() {
+    struct Cheat {
+        const char* label;
+        bool* flag;
+    };
+    game::Options& o = game::Opt();
+    const Cheat cheats[] = {{"INFINITE AMMO", &o.infinite_ammo},
+                            {"INFINITE GRENADES", &o.infinite_grenades},
+                            {"INVINCIBILITY", &o.invincible}};
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    float em = ImGui::GetFontSize();
+    ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    for (const auto& [col, color] : kPanelColors) ImGui::PushStyleColor(col, color);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 2.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(em * 1.6f, em * 1.2f));
+    constexpr ImGuiWindowFlags kFlags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
+                                        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoTitleBar |
+                                        ImGuiWindowFlags_AlwaysAutoResize;
+    if (ImGui::Begin("##cheats", nullptr, kFlags)) {
+        Section("CHEATS");
+        bool changed = false;
+        for (const Cheat& c : cheats) {
+            std::string label = Ui(c.label);
+            if (ImGui::Checkbox(label.c_str(), c.flag)) changed = true;
+        }
+        if (changed) Save();
+        ImGui::Spacing();
+        ImGui::TextDisabled("%s", Ui("Escape closes", false).c_str());
+    }
+    ImGui::End();
+    ImGui::PopStyleVar(4);
+    ImGui::PopStyleColor(int(std::size(kPanelColors)));
+}
+
+}  // namespace
 
 void DrawUi(double fps) {
     game::g_fps = float(fps);
@@ -978,9 +1031,11 @@ void DrawUi(double fps) {
     io.KeyRepeatRate = 0.1f;  // held arrows step ten times a second, ImGui's twenty is too fast for settings
     // scale the font with the output height
     io.FontGlobalScale = std::max(1.0f, io.DisplaySize.y / 720.0f);
-    if (MenuOpen()) {
+    if (g_open.load(std::memory_order_relaxed)) {
         PollCapture();
         DrawPanel();
+    } else if (g_cheats.load(std::memory_order_relaxed)) {
+        DrawCheats();
     }
 }
 

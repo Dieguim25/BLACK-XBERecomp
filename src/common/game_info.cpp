@@ -53,6 +53,11 @@ bool Message(void* hwnd, uint32_t msg, uintptr_t wp, intptr_t lp, intptr_t* resu
                 *result = 0;
                 return true;
             }
+            if (!(lp & kKeyWasDown) && !Capturing() && input::CheatsKey(int(wp))) {
+                ToggleCheats();
+                *result = 0;
+                return true;
+            }
             if (!(lp & kKeyWasDown) && !MenuOpen() && input::HudKey(int(wp))) {
                 g_hide_hud = !g_hide_hud;
                 *result = 0;
@@ -257,6 +262,7 @@ const app::GameInfo app::kGame = {
                 {"reload_blur", &game::Opt().reload_blur, nullptr},
                 {"infinite_ammo", &game::Opt().infinite_ammo, nullptr},
                 {"infinite_grenades", &game::Opt().infinite_grenades, nullptr},
+                {"invincible", &game::Opt().invincible, nullptr},
                 {"fmv_scale", nullptr, &game::Opt().fmv_scale},
                 {"colour_blind", nullptr, &game::Opt().colour_blind},
                 {"hdr_output", &game::Opt().hdr_output, nullptr},
