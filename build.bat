@@ -19,6 +19,8 @@ if /i "%~1"=="debug" set "PRESET=debug"
 set "OUT=%CD%\out\build\%PRESET%"
 
 if not exist assets\%GAME_XBE% goto :nogame
+rem The code is recompiled from the US xbe: a Europe one is converted first, kept as default.xbe.europa
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\europe_to_us.ps1 assets\%GAME_XBE% || goto :fail
 
 rem ---------------------------------------------------------------- toolchain
 echo [1/3] Toolchain
