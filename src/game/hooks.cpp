@@ -429,16 +429,24 @@ constexpr uint32_t kDifficulty = 0x2014C;     // in the game object, 0 to 3
 constexpr uint32_t kSilverProgress = 0x2D0E64;  // per difficulty, 0x100 apart
 constexpr uint32_t kProgressRow = 0x100;
 constexpr uint32_t kSilverEarned = 2;
+constexpr uint32_t kSilverFlag = 0x5CB0;  // in the world, set by the load
 
 X86_EXTERN_FUNC(__imp__sub_001EDC90);
 X86_FUNC(sub_001EDC90) {
     uint32_t difficulty = R32(kGame) ? R32(R32(kGame) + kDifficulty) : 4;
-    if (!game::Opt().silver_weapons || difficulty > 3) return __imp__sub_001EDC90(ctx, base);
+    if (!game::Opt().silver_weapons || difficulty > 3) {
+        __imp__sub_001EDC90(ctx, base);
+        LOGR("silver weapons: off, difficulty %u, level flag %u", difficulty,
+             R32(kWorld) ? uint32_t(G<uint8_t>(R32(kWorld) + kSilverFlag)) : 0u);
+        return;
+    }
     uint32_t row = kSilverProgress + difficulty * kProgressRow;
     uint32_t had = R32(row);
     if (int32_t(had) < int32_t(kSilverEarned)) W32(row, kSilverEarned);
     __imp__sub_001EDC90(ctx, base);
     W32(row, had);
+    LOGR("silver weapons: on, difficulty %u, progress %d, level flag %u", difficulty, int32_t(had),
+         R32(kWorld) ? uint32_t(G<uint8_t>(R32(kWorld) + kSilverFlag)) : 0u);
 }
 
 // the player's grenades, which a throw takes one from (0x1E8934)

@@ -183,6 +183,11 @@ bool WordChar(char c) { return std::isalnum(uint8_t(c)) != 0; }
 // the language the game booted in, -1 for English
 int Language() {
     static const int language = [] {
+        if (game::PtbrPatched()) {
+            auto esp = std::find_if(std::begin(game::kLanguages), std::end(game::kLanguages),
+                                    [](const char* code) { return std::string_view(code) == "esp"; });
+            return int(esp - std::begin(game::kLanguages)) - 1;
+        }
         if (!game::HasLanguages()) return -1;
         auto at = std::find(std::begin(game::kLanguages), std::end(game::kLanguages), game::BootLanguage());
         return at == std::end(game::kLanguages) ? -1 : int(at - std::begin(game::kLanguages)) - 1;
