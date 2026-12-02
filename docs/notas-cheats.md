@@ -92,6 +92,7 @@ Pelo IMFDB: a P90 só aparece em "Nazran Foundry" (então level_03), e a "M16" e
 
 ### Tipo → código (pelo teste e pela classe de munição)
 - Confirmados no jogo: 0 pst, 1 shg, 2 snr, 3 smg, 4 asr (G36C), 5 ak1, 6 rpg, 10 hvy (M249), 16 "M16".
+- No F9, o tipo 0 fica fora da lista, e o 14 aparece como "Pistola" (escolha do teste no jogo).
 - Na fase 0, os tipos 7, 8, 9, 11, 12, 13, 14 e 15 fecham o jogo. A fase 0 tem 9 armas normais (pst shg snr smg asr ak1 rpg bns hvy), e os tipos que funcionam nela são exatamente 9: 0 a 6, 10 e 16. Então o 16 deve ser o `bns`, a "M16 A2" bônus com lança-granadas, e não o `m16` (que não está na fase 0). Falta conferir se a arma 16 tem o lança-granadas embaixo.
 - Os tipos 7, 8, 9, 11, 12, 13, 14 e 15 ficam com gk1, grl, mgn, p90, mp1, m16, rm1 e sm3.
   - Prováveis pela classe: 13 rm1 (classe 2, escopeta), 14 gk1 (classe 1, pistola), 12 p90 ou m16 (classe 5, munição de fuzil), 15 mp1 ou sm3 (classe 4, submetralhadora).

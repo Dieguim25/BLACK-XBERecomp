@@ -989,7 +989,6 @@ namespace {
 // a weapon type's name where it is known, else its number
 std::string WeaponName(int type) {
     switch (type) {
-        case 0: return Ui("PISTOL");
         case 1: return Ui("SHOTGUN");
         case 2: return "Sniper";
         case 3: return "Uzi";
@@ -997,10 +996,14 @@ std::string WeaponName(int type) {
         case 5: return "AK-47";
         case 6: return "RPG";
         case 10: return "M249";
+        case 14: return Ui("PISTOL");
         case 16: return "M16";
         default: return Ui("WEAPON") + " " + std::to_string(type);
     }
 }
+
+// type 0, the first pistol, stays out of the list: type 14 is the pistol the player picks
+bool WeaponShown(int type) { return type != 0 && game::WeaponListed(type); }
 
 // the list's entry: the number with the name, and (?) where the level has no model for it (it can stop the game)
 std::string WeaponLabel(int type) {
@@ -1046,16 +1049,16 @@ void DrawCheats() {
         int types = game::WeaponTypeCount();
         int first = -1;
         for (int t = 0; t < types && first < 0; t++)
-            if (game::WeaponListed(t)) first = t;
+            if (WeaponShown(t)) first = t;
         if (first >= 0) {
             ImGui::Spacing();
             Section("WEAPON");
-            if (!game::WeaponListed(g_weapon)) g_weapon = first;
+            if (!WeaponShown(g_weapon)) g_weapon = first;
             std::string name = WeaponLabel(g_weapon);
             ImGui::SetNextItemWidth(em * 12);
             if (ImGui::BeginCombo("##weapon", name.c_str())) {
                 for (int t = 0; t < types; t++)
-                    if (game::WeaponListed(t) && ImGui::Selectable(WeaponLabel(t).c_str(), t == g_weapon))
+                    if (WeaponShown(t) && ImGui::Selectable(WeaponLabel(t).c_str(), t == g_weapon))
                         g_weapon = t;
                 ImGui::EndCombo();
             }
