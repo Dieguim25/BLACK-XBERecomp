@@ -50,6 +50,13 @@ This port was created using the [Xbox XBE Recomp](https://github.com/TGP482/Xbox
 - **Skip Intro** - Skips the intro logos.
 - **Pause On Focus Loss** - Pauses the game and its sound while the window is in the background or minimized.
 
+### Cheats
+Set in the CHEATS rows of the options menu, or in the quick cheats window opened with F9 (Escape closes it). Each box applies and is saved as it is ticked.
+- **Infinite Ammo** - The player's weapons never run out, in the magazine or in reserve.
+- **Infinite Grenades** - Throwing a grenade does not use one up.
+- **Invincibility** - Hits still show, but the player's health never drops.
+- **Silver Weapons** - The silver weapons, as earned by finishing the game. The level picks its weapon set as it loads, so the change shows from the next level or checkpoint load, both ways: turned off in the middle of a level, the weapons already loaded stay silver, and weapons picked up still come with the silver weapons' 999 rounds (which then run down unless Infinite Ammo is on) until the next load. The save never records the cheat.
+
 ### Miscellaneous
 - **Custom Menu Cursor** - Place a `cursor.png` (or `cursor.dds`) beside the exe to replace the Windows arrow in the game's menus.
 
