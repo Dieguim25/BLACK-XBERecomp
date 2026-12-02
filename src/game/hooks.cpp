@@ -397,6 +397,9 @@ constexpr uint32_t kResources = 0x2D45D8;
 constexpr uint64_t kAvailableEvery = 500;  // the level's resources load as it streams in
 
 std::atomic<uint32_t> g_weapon_available{0};  // a bit per type, for the F9 window
+// TEMPORARY, while each type gets its name: the F9 window lists every type, the ones without a model too (they
+// can stop the game). false lists only the level's
+constexpr bool kListAllWeapons = true;
 
 // a guest call whose result is edx:eax, the registers and the stack as they were
 uint64_t CallGuest64(X86Context& ctx, uint8_t* base, uint32_t fn, std::initializer_list<uint32_t> args) {
@@ -439,7 +442,7 @@ void UpdateAvailable(X86Context& ctx, uint8_t* base) {
 
 void GiveWeapon(X86Context& ctx, uint32_t weapon, int type) {
     uint32_t row = TypeRow(type);
-    if (!row || !R32(row + 8) || type >= 32 || !(g_weapon_available & 1u << type)) return;
+    if (!row || !R32(row + 8) || type >= 32 || (!kListAllWeapons && !(g_weapon_available & 1u << type))) return;
     uint32_t saved[] = {ctx.eax, ctx.ebx, ctx.ecx, ctx.edx, ctx.esi, ctx.edi, ctx.ebp};
     uint32_t player = Player();
     // the pickup animation's hold on the model: only while that animation runs, 0 at other times (0x1C5D13)
@@ -937,6 +940,13 @@ int WeaponTypeCount() {
 
 // a type the level has the first person model for
 bool WeaponAvailable(int type) { return type >= 0 && type < 32 && (g_weapon_available & 1u << type); }
+
+// a type the F9 window lists: the level's, or while kListAllWeapons every one with data
+bool WeaponListed(int type) {
+    if (!kListAllWeapons) return WeaponAvailable(type);
+    uint32_t row = R32(kWorld) ? TypeRow(type) : 0;
+    return row && R32(row + 8);
+}
 
 void RequestWeapon(int type) { g_weapon_request.store(type); }
 
