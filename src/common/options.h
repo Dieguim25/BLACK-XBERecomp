@@ -63,6 +63,7 @@ Options& Opt();
 int WeaponTypeCount();
 bool WeaponAvailable(int type);  // the level has its first person model
 bool WeaponListed(int type);     // the F9 window shows it
+bool WeaponNeedsSecond();        // an EQUIP was undone: the player had a single weapon
 void RequestWeapon(int type);
 // one of kLanguages for a language setting: "auto" is the Windows display language, English when the game lacks it
 std::string ResolveLanguage(const std::string& setting);

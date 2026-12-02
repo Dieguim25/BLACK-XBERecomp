@@ -993,8 +993,10 @@ std::string WeaponName(int type) {
         case 1: return Ui("SHOTGUN");
         case 2: return "Sniper";
         case 3: return "Uzi";
+        case 4: return "G36C";
         case 5: return "AK-47";
         case 6: return "RPG";
+        case 10: return "M249";
         case 16: return "M16";
         default: return Ui("WEAPON") + " " + std::to_string(type);
     }
@@ -1059,6 +1061,8 @@ void DrawCheats() {
             }
             ImGui::SameLine();
             if (ImGui::Button(Ui("EQUIP").c_str())) game::RequestWeapon(g_weapon);
+            if (game::WeaponNeedsSecond())
+                ImGui::TextDisabled("%s", Ui("Equip needs a second weapon in hand to switch to", false).c_str());
         }
         ImGui::Spacing();
         ImGui::TextDisabled("%s", Ui("Silver weapons from the next level or checkpoint load", false).c_str());

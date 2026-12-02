@@ -374,13 +374,16 @@ struct Refresh {
     uint64_t since = 0;   // the stage's start
     int taps = 0;
     uint64_t tapped = 0;  // the last press
+    int was = -1;         // the type it had, put back where the hand never switches away
 };
 Refresh g_refresh;
 constexpr uint64_t kRefreshRetry = 900;    // a press the game did not take is pressed again
 constexpr uint64_t kRefreshSettle = 700;
 constexpr uint64_t kRefreshGiveUp = 6000;  // per stage
 constexpr int kRefreshTaps = 6;
-void RefreshModel();
+constexpr int kAwayTaps = 3;  // presses with no switch away: the player has no other weapon
+std::atomic<uint64_t> g_one_weapon_until{0};  // the F9 window says a second weapon is needed
+void RefreshModel(X86Context& ctx);
 
 uint32_t TypeRow(int type) {
     uint32_t types = R32(kWeaponTypes) ? R32(R32(kWeaponTypes)) : 0;
@@ -440,7 +443,8 @@ void UpdateAvailable(X86Context& ctx, uint8_t* base) {
     logged = mask;
 }
 
-void GiveWeapon(X86Context& ctx, uint32_t weapon, int type) {
+void GiveWeapon(X86Context& ctx, uint32_t weapon, int type, bool refresh = true) {
+    int was = int(R32(weapon));  // the type the weapon is now
     uint32_t row = TypeRow(type);
     if (!row || !R32(row + 8) || type >= 32 || (!kListAllWeapons && !(g_weapon_available & 1u << type))) return;
     uint32_t saved[] = {ctx.eax, ctx.ebx, ctx.ecx, ctx.edx, ctx.esi, ctx.edi, ctx.ebp};
@@ -460,17 +464,26 @@ void GiveWeapon(X86Context& ctx, uint32_t weapon, int type) {
     ctx.eax = saved[0], ctx.ebx = saved[1], ctx.ecx = saved[2], ctx.edx = saved[3];
     ctx.esi = saved[4], ctx.edi = saved[5], ctx.ebp = saved[6];
     LOGR("weapon: equipped type %d", type);
-    g_refresh = {Refresh::Away, weapon, NowMs(), 0};
+    if (refresh) g_refresh = {Refresh::Away, weapon, NowMs(), 0, 0, was};
 }
 
 // The first person model follows the weapon in hand only as the hand changes, and an EQUIP keeps the same weapon:
 // the change weapon button is pressed to switch away and once more to come back, as a player would. A player
 // with one weapon has nothing to switch to: it gives up after a while
-void RefreshModel() {
+void RefreshModel(X86Context& ctx) {
     Refresh& r = g_refresh;
     if (r.stage == Refresh::Idle || app::MenuOpen()) return;
     uint64_t now = NowMs();
     uint32_t hand = R32(Player() + kPlayerWeapon);
+    // the hand never left: a single weapon, whose model stays the old type's. The old type comes back so the two
+    // agree, and the F9 window says why
+    if (r.stage == Refresh::Away && hand == r.weapon && r.taps >= kAwayTaps && now - r.tapped > kRefreshRetry) {
+        r.stage = Refresh::Idle;
+        if (r.was >= 0) GiveWeapon(ctx, r.weapon, r.was, false);
+        g_one_weapon_until = now + 5000;
+        LOGR("weapon: no other weapon to switch to, type %d put back", r.was);
+        return;
+    }
     if (now - r.since > kRefreshGiveUp || r.taps > kRefreshTaps) {
         r.stage = Refresh::Idle;
         return;
@@ -478,14 +491,14 @@ void RefreshModel() {
     switch (r.stage) {
         case Refresh::Away:
             if (hand != r.weapon) {
-                r = {Refresh::Settle, r.weapon, now, r.taps};
+                r = {Refresh::Settle, r.weapon, now, r.taps, r.tapped, r.was};
             } else if (now - r.tapped > kRefreshRetry) {
                 input::TapWeaponSwitch();
                 r.tapped = now, r.taps++;
             }
             break;
         case Refresh::Settle:  // the switch's animation runs out before the press back
-            if (now - r.since > kRefreshSettle) r = {Refresh::Back, r.weapon, now, r.taps};
+            if (now - r.since > kRefreshSettle) r = {Refresh::Back, r.weapon, now, r.taps, r.tapped, r.was};
             break;
         case Refresh::Back:
             if (hand == r.weapon) {
@@ -540,7 +553,7 @@ X86_FUNC(sub_001EEFD0) {
         int type = g_weapon_request.exchange(-1);
         if (type >= 0) GiveWeapon(ctx, weapon, type);
     }
-    if (R32(kWorld) && R32(weapon + kWeaponOwner) == Player()) RefreshModel();
+    if (R32(kWorld) && R32(weapon + kWeaponOwner) == Player()) RefreshModel(ctx);
     AmmoKept kept[2];
     if (cheat) KeepAmmo(weapon, kept);
     __imp__sub_001EEFD0(ctx, base);
@@ -940,6 +953,9 @@ int WeaponTypeCount() {
 
 // a type the level has the first person model for
 bool WeaponAvailable(int type) { return type >= 0 && type < 32 && (g_weapon_available & 1u << type); }
+
+// an EQUIP undone a moment ago: the player had no other weapon to switch to
+bool WeaponNeedsSecond() { return NowMs() < g_one_weapon_until; }
 
 // a type the F9 window lists: the level's, or while kListAllWeapons every one with data
 bool WeaponListed(int type) {
