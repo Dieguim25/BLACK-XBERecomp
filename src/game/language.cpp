@@ -81,6 +81,18 @@ bool HasLanguages() {
     return any;
 }
 
+// tools/ptbr marks the game files it translated: the recomp's own menus follow them in Brazilian Portuguese, which
+// this build carries in the Spanish slot, even on the US disc
+bool PtbrPatched() {
+    static const bool patched = [] {
+        std::vector<uint8_t> file;
+        bool marked = ReadGameFile("D:\\Language\\ptbr.txt", file);
+        if (marked) LOGI("language: game files with the PT-BR patch, menus in PT-BR");
+        return marked;
+    }();
+    return patched;
+}
+
 // prompts.cpp: the game shows the LANGUAGE setting's language, not English in its place
 bool Translated() {
     uint32_t index = Index();

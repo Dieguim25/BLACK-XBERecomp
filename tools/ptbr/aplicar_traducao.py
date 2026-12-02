@@ -342,6 +342,8 @@ def main():
             continue
         gravar(os.path.join(lang, rel), novo)
         print('%-11s Ã/ã%s adicionados' % (nome, ' e Õ/õ' if nome == 'Big.bin' else ''))
+    # a marca que faz o recomp mostrar os próprios menus (Esc, F9) em PT-BR, também na versão USA
+    gravar(os.path.join(lang, 'ptbr.txt'), b'PT-BR\r\n')
     print('Pronto. Originais em', os.path.join(lang, '_original_ptbr'))
     return 0
 

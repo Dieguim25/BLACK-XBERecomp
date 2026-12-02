@@ -68,6 +68,7 @@ std::string ResolveLanguage(const std::string& setting);
 // the language setting as this run started, resolved: the language the game boots in
 const std::string& BootLanguage();
 bool HasLanguages();  // language.cpp
+bool PtbrPatched();   // language.cpp: the game files carry tools/ptbr's patch
 inline std::atomic<float> g_fps{0};  // from the host, for the game's own counter
 inline std::atomic<bool> g_hdr_display{false};  // the window's display has Windows HDR on, from the renderer
 inline std::atomic<bool> g_hide_hud{false};  // the toggle HUD key: the gameplay HUD is not drawn
