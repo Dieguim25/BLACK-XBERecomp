@@ -51,6 +51,51 @@ Endereços do xbe USA, que o recomp usa também para o disco europeu.
 
 - **Modelo presente na fase:** o carregamento do modelo (0x1C5CF6) faz a chave com `sub_C09F0(hash lo, hash hi, 0x48000000, 0xE69A1DD7)` (resultado em edx:eax) e procura com `sub_1F83E0([0x2D45D8], chave lo, chave hi)`; 0 = a fase não tem o modelo (erro de disco ou trava). O recomp faz essa busca a cada 500 ms no tique da arma e mostra no F9 só os tipos encontrados (`weapon: types with a model in the level` no log).
 
+### Códigos dos modelos e armas reais
+
+Nomes e descrições do IMFDB (https://www.imfdb.org/index.php?title=Black). O código vem dos arquivos `bg1_<código>` em `levels\level_NN\fpguns`. A versão prateada de cada arma tem o código terminado em 5 (ps5, sh5, sn5...). Tudo marcado com "?" ainda é dedução, não teste.
+
+| Código | Arma no jogo | Classe |
+|---|---|---|
+| pst | "DC3 Elite" (pistola, Beretta + Desert Eagle) | pistola |
+| gk1 | Glock 17 ("Glock 19" no jogo) | pistola |
+| mgn | Magnum (S&W 629, munição própria) | pistola |
+| smg | Uzi | submetralhadora |
+| mp1 | "MP5" (HK94) | submetralhadora |
+| sm3 | ? MAC-10 Elite (MAC-11, já vem com silenciador; prata = mc5) | submetralhadora |
+| p90 | P90 (usa munição de fuzil) | submetralhadora |
+| ak1 | AK-47 | fuzil |
+| asr | ? G36C (fuzil dos aliados, com coronha dobrável) | fuzil |
+| m16 | "M16" (AR-15A2); prata = m45 | fuzil |
+| bns | ? "M16 A2" com lança-granadas M203 (arma bônus do Black Ops; não tem versão prata, já é prata) | fuzil |
+| shg | SPAS-12 | escopeta |
+| rm1 | Remington 870 | escopeta |
+| snr | Walther WA2000 (sniper) | sniper |
+| hvy | ? M249 SAW (metralhadora) | metralhadora |
+| grl | Lança-granadas M203 avulso | lançador |
+| rpg | RPG-7 | lançador |
+
+### Armas normais em cada fase (pasta fpguns, disco europeu)
+
+| Fase | Armas |
+|---|---|
+| level_00 | pst shg snr smg asr ak1 rpg bns hvy |
+| level_01 | gk1 shg snr smg asr ak1 rpg bns hvy |
+| level_03 | pst shg smg asr p90 mgn grl rpg bns hvy |
+| level_04 | gk1 mgn shg smg mp1 asr m16 rpg bns hvy |
+| level_05 | pst shg snr smg asr ak1 grl rpg bns hvy |
+| level_06 | rm1 snr smg sm3 asr ak1 rpg bns hvy |
+| level_07 | pst rm1 snr smg sm3 asr m16 grl rpg bns hvy |
+| level_08 | gk1 mgn rm1 snr smg sm3 mp1 asr rpg bns hvy |
+
+Pelo IMFDB: a P90 só aparece em "Nazran Foundry" (então level_03), e a "M16" e a "MP5" aparecem primeiro em "Tivliz Asylum" (então level_04).
+
+### Tipo → código (pelo teste e pela classe de munição)
+- Confirmados no jogo: 0 pst, 1 shg, 2 snr, 3 smg, 5 ak1, 6 rpg, 16 m16.
+- Prováveis: 4 asr (classe 5, fuzil), 12 p90 (classe 5, usa munição de fuzil), 13 rm1 (classe 2, escopeta), 14 gk1 (classe 1, pistola).
+- Sem dono certo: tipos 7 a 11 e 15 ficam entre bns, hvy, grl, mgn, mp1 e sm3.
+- Como fechar: o log grava `weapon: types with a model in the level XXXXXXXX` em cada fase. Cada bit ligado é um tipo, e cruzando com a tabela de fases acima dá para resolver o resto.
+
 ### Falta
-- Testar a lista filtrada em várias fases e confirmar os nomes dos tipos 4, 7 e 8 a 15.
+- Juntar as linhas `weapon: types with a model in the level` de várias fases e fechar a tabela tipo → código.
 - Juntar no main depois do teste.
