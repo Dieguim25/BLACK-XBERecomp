@@ -59,7 +59,7 @@ python tools\ptbr\aplicar_traducao.py out\build\release\assets --idioma ambos
 
 ### Conferindo
 
-- O menu do recomp (Esc ou F9) fica em português mesmo sem o script, porque essa parte está no código.
+- O menu do recomp (Esc e F9) fica em PT-BR depois do script, nas duas versões.
 - Os textos do jogo (menus, missões, legendas) só ficam em PT-BR depois do script.
 - **Jogo da Europa abrindo em espanhol:** o script ainda não foi aplicado na pasta que o jogo usa. Com o Windows em português, o recomp escolhe o espanhol, que neste fork é o lugar do PT-BR. Sem o script, aparece o espanhol original.
 
@@ -96,4 +96,5 @@ As fontes continuam com o mesmo tamanho. Os glifos novos ocupam os registros de 
 ## Idioma no recomp
 
 - **Europa:** com o Windows em português, o recomp escolhe sozinho o espanhol, que neste fork é o PT-BR, para o jogo e para o menu do recomp. A opção IDIOMA aparece como "Português". Em inglês, o jogo também fica em PT-BR, porque o `MainUK.bin` está traduzido.
-- **USA:** o disco só tem um idioma, então o jogo fica em PT-BR, mas o menu próprio do recomp fica em inglês.
+- **USA:** o disco só tem um idioma, e o jogo fica em PT-BR.
+- **Menus do recomp (Esc e F9):** o script grava `language/ptbr.txt`. Com esse arquivo, o recomp mostra os próprios menus em PT-BR nas duas versões, qualquer que seja o idioma do Windows.
